@@ -172,7 +172,10 @@ systems.
   readiness. Play Games provides achievements and cloud saves (Snapshots);
   `store_google_play_sign_in` shows Google's overlay. Numeric stats refuse
   (no stat store apart from incremental achievements). Snapshot conflicts are
-  left to `RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED`.
+  left to `RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED`. A purchase succeeds
+  when its product comes back PURCHASED or already owned, and the product
+  joins `owned_dlc_ids()` then; a PENDING one keeps `purchase_pending()`
+  until Play settles it. Every product is a durable entitlement.
   `AchievementsClient.unlock()` has no completion callback, so the cache
   updates when the call returns. Friends need separate authorization, so no
   `store.presence`.
