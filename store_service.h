@@ -101,6 +101,33 @@ public:
   virtual void refresh(const nx::vector<nx::string> & = {}) {}
 };
 
+enum class CloudReadStatus : u8 { None, Pending, Found, Missing, Failed };
+
+/// The last read asked of StoreCloudSaves; `value` is meaningful only when
+/// `status` is Found.
+struct CloudRead {
+  nx::string key;
+  nx::string value;
+  CloudReadStatus status = CloudReadStatus::None;
+};
+
+[[nodiscard]] constexpr nx::string_view
+to_string(const CloudReadStatus status) noexcept {
+  switch (status) {
+  case CloudReadStatus::Pending:
+    return "pending";
+  case CloudReadStatus::Found:
+    return "found";
+  case CloudReadStatus::Missing:
+    return "missing";
+  case CloudReadStatus::Failed:
+    return "failed";
+  case CloudReadStatus::None:
+    break;
+  }
+  return "none";
+}
+
 /// Small key/value cloud saves - not a file API. A backend maps this onto
 /// whatever its SDK actually offers (Steam Cloud, EOS Player Data Storage,
 /// ...).
@@ -109,7 +136,11 @@ public:
   virtual ~StoreCloudSaves() = default;
 
   virtual bool write(nx::string_view key, nx::string_view value) = 0;
-  [[nodiscard]] virtual nx::string read(nx::string_view key) const = 0;
+  /// Begins reading @p key into last_read(); false when it cannot start,
+  /// as while another read is pending. A backend with synchronous local
+  /// reads finishes it before returning.
+  virtual bool request_read(nx::string_view key) = 0;
+  [[nodiscard]] virtual const CloudRead &last_read() const = 0;
   [[nodiscard]] virtual bool exists(nx::string_view key) const = 0;
   virtual bool remove(nx::string_view key) = 0;
   [[nodiscard]] virtual nx::vector<nx::string> keys() const = 0;

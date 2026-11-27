@@ -113,8 +113,20 @@
       "signature": "(string,string)->(boolean)"
     },
     {
-      "name": "store_cloud_save_read",
-      "signature": "(string)->(string)"
+      "name": "store_cloud_save_request_read",
+      "signature": "(string)->(boolean)"
+    },
+    {
+      "name": "store_cloud_save_read_status",
+      "signature": "()->(string)"
+    },
+    {
+      "name": "store_cloud_save_read_key",
+      "signature": "()->(string)"
+    },
+    {
+      "name": "store_cloud_save_read_value",
+      "signature": "()->(string)"
     },
     {
       "name": "store_cloud_save_exists",

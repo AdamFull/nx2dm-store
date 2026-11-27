@@ -29,10 +29,6 @@ struct ProductRecord {
 /// StoreCloudSaves::read() has nowhere to live once the call returns, so it
 /// is stashed here and the view into it handed back instead, the same
 /// reason modio's own bindings keep AsyncOp::text alive across the call.
-struct CloudSaveCache {
-  nx::string last_read;
-};
-
 /// The same cached-list shape as ProductCache, reused for every other
 /// list-returning neutral method (owned DLC ids, achievement ids, cloud save
 /// keys, friend names) - each gets its own instance below, only ever
@@ -254,8 +250,6 @@ void expose_store_services(nxe::script::Host &host, nxe::ModuleContext &ctx) {
 
   // -- Cloud saves ----------------------------------------------------
 
-  const auto cloud_saves = std::make_shared<CloudSaveCache>();
-
   host.expose_as("store_cloud_save_write",
                  [&ctx](const nx::string_view key,
                         const nx::string_view value) {
@@ -264,14 +258,33 @@ void expose_store_services(nxe::script::Host &host, nxe::ModuleContext &ctx) {
                    return saves != nullptr && saves->write(key, value);
                  });
 
-  host.expose_as(
-      "store_cloud_save_read",
-      [&ctx, cloud_saves](const nx::string_view key) -> nx::string_view {
-        const StoreCloudSaves *const saves =
-            ctx.services().find<StoreCloudSaves>(kCloudSavesService);
-        cloud_saves->last_read = saves == nullptr ? nx::string{} : saves->read(key);
-        return cloud_saves->last_read.view();
-      });
+  host.expose_as("store_cloud_save_request_read",
+                 [&ctx](const nx::string_view key) {
+                   StoreCloudSaves *const saves =
+                       ctx.services().find<StoreCloudSaves>(kCloudSavesService);
+                   return saves != nullptr && saves->request_read(key);
+                 });
+
+  host.expose_as("store_cloud_save_read_status", [&ctx]() -> nx::string_view {
+    const StoreCloudSaves *const saves =
+        ctx.services().find<StoreCloudSaves>(kCloudSavesService);
+    return to_string(saves == nullptr ? CloudReadStatus::None
+                                      : saves->last_read().status);
+  });
+
+  host.expose_as("store_cloud_save_read_key", [&ctx]() -> nx::string_view {
+    const StoreCloudSaves *const saves =
+        ctx.services().find<StoreCloudSaves>(kCloudSavesService);
+    return saves == nullptr ? nx::string_view{} : saves->last_read().key.view();
+  });
+
+  host.expose_as("store_cloud_save_read_value", [&ctx]() -> nx::string_view {
+    const StoreCloudSaves *const saves =
+        ctx.services().find<StoreCloudSaves>(kCloudSavesService);
+    if (saves == nullptr || saves->last_read().status != CloudReadStatus::Found)
+      return {};
+    return saves->last_read().value.view();
+  });
 
   host.expose_as("store_cloud_save_exists", [&ctx](const nx::string_view key) {
     const StoreCloudSaves *const saves =

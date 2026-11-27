@@ -21,7 +21,7 @@ A backend registers each with `ModuleContext::service_registrar().provide()`
 | `store.core` | `StoreCore` | `is_owned(dlc_id = {})` (base app, or one DLC), `owned_dlc_ids()`, `store_name()`. Every backend provides it |
 | `store.iap` | `StoreIap` | `products()` (`StoreProduct`: `id`, `title`, `price_display`), `purchase(id)`, `purchase_pending()`, `purchase_error()` |
 | `store.achievements` | `StoreAchievements` | `unlock`, `is_unlocked`, `achievement_ids`, numeric stats `set_stat(id, f64)` / `stat(id)` |
-| `store.cloud_saves` | `StoreCloudSaves` | small key/value saves, not a file API: `write`, `read`, `exists`, `remove`, `keys`, `bytes_used`, `bytes_total` |
+| `store.cloud_saves` | `StoreCloudSaves` | small key/value saves, not a file API: `write`, `request_read`, `last_read`, `exists`, `remove`, `keys`, `bytes_used`, `bytes_total` |
 | `store.presence` | `StorePresence` | `set_status(text)`, `own_name`, `friend_count`, `friend_names` |
 | `store.identity` | `StoreIdentity` | a ticket proving who the user is, for another service to check with the store |
 
@@ -35,6 +35,11 @@ begins one (`false` if it cannot); poll `purchase_pending()`, then
 `request_ticket()` (`false` when one is pending or nobody is signed in),
 `ticket_pending()`, then `ticket()` (base64) or `ticket_error()`;
 `ticket_kind()` names the ticket as its consumers do (`"steam"`).
+A cloud read is the same: `request_read(key)` (`false` while one is pending
+or nobody is signed in), then `last_read()` holds the key and its status,
+`pending` until it lands and then `found` (with the value), `missing` or
+`failed`. Steam and GOG read their local cache, so the read lands before
+`request_read` returns.
 
 Only `store_steam` provides `store.identity`: an encrypted app ticket, at
 most one a minute. The checking service needs the game's Steam
@@ -65,7 +70,7 @@ returns an empty string.
 | Core | `store_name`, `store_is_owned(id)` (empty id: the base app), `store_refresh_owned_dlc`, `store_refresh_dlc_ownership(id)`, `store_owned_dlcs`, `store_owned_dlc_count`, `store_owned_dlc_id(i)` |
 | IAP | `store_set_product_id(id)`, `store_clear_product_ids`, `store_refresh_products`, `store_products` (`{id, title, price}`), `store_product_count`, `store_product_id(i)`, `store_product_title(i)`, `store_product_price(i)`, `store_purchase(id)`, `store_purchase_pending`, `store_purchase_error` |
 | Achievements | `store_unlock_achievement(id)`, `store_is_achievement_unlocked(id)`, `store_refresh_achievement_ids`, `store_refresh_stat(id)`, `store_achievements`, `store_achievement_count`, `store_achievement_id(i)`, `store_set_stat(id, n)`, `store_stat(id)` |
-| Cloud saves | `store_cloud_save_write(key, value)`, `store_cloud_save_read`, `store_cloud_save_exists`, `store_cloud_save_remove`, `store_refresh_cloud_save_keys`, `store_cloud_save_keys`, `store_cloud_save_key_count`, `store_cloud_save_key(i)`, `store_cloud_bytes_used`, `store_cloud_bytes_total` |
+| Cloud saves | `store_cloud_save_write(key, value)`, `store_cloud_save_request_read(key)`, `store_cloud_save_read_status`, `store_cloud_save_read_key`, `store_cloud_save_read_value`, `store_cloud_save_exists`, `store_cloud_save_remove`, `store_refresh_cloud_save_keys`, `store_cloud_save_keys`, `store_cloud_save_key_count`, `store_cloud_save_key(i)`, `store_cloud_bytes_used`, `store_cloud_bytes_total` |
 | Presence | `store_set_presence(text)`, `store_own_name`, `store_friend_count`, `store_refresh_friend_names`, `store_friends`, `store_friend_name(i)` |
 
 Each `store_refresh_*` starts the refresh, then copies the cache as it is, so on an asynchronous backend the answer appears in a later

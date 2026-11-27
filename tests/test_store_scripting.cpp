@@ -81,7 +81,13 @@ struct FakeAchievements final : StoreAchievements {
 
 struct FakeCloudSaves final : StoreCloudSaves {
   bool write(nx::string_view, nx::string_view) override { return true; }
-  nx::string read(nx::string_view) const override { return {}; }
+  bool request_read(const nx::string_view key) override {
+    if (read.status == CloudReadStatus::Pending)
+      return false;
+    read = {.key = nx::string(key), .status = CloudReadStatus::Pending};
+    return true;
+  }
+  const CloudRead &last_read() const override { return read; }
   bool exists(nx::string_view) const override { return false; }
   bool remove(nx::string_view) override { return true; }
   nx::vector<nx::string> keys() const override {
@@ -89,6 +95,8 @@ struct FakeCloudSaves final : StoreCloudSaves {
   }
   u64 bytes_used() const override { return 0; }
   u64 bytes_total() const override { return 0; }
+
+  CloudRead read;
 };
 
 struct FakePresence final : StorePresence {
@@ -135,6 +143,8 @@ public:
            registrar.provide(kPresenceService, FAKE_SERVICES[4].version,
                              presence);
   }
+
+  [[nodiscard]] FakeCloudSaves &saves() noexcept { return m_saves; }
 
 private:
   FakeCore m_core;
@@ -208,6 +218,54 @@ return {}
   CHECK(host.load("store_lists",
                   {reinterpret_cast<const std::byte *>(source.data()),
                    source.size()}));
+}
+
+TEST_CASE("store scripting: a cloud read is pending until its value lands") {
+  nxe::test::StubPlatform platform;
+  FakeStoreModule fake;
+  nxe::Engine engine{nxe::Game{.configure = quiet_configure}};
+  engine.add_module(&fake);
+  nxe::rt::AppConfig config;
+  engine.configure(config);
+  if (!engine.on_create(platform))
+    SKIP("no usable RHI device");
+  const nx::scope_guard destroy([&] { engine.on_destroy(); });
+  nxe::ModuleContext ctx{engine};
+
+  script::Host host;
+  REQUIRE(host.set_backend(script::luau_backend()));
+  expose_store_services(host, ctx);
+  REQUIRE(host.bind());
+  const auto run = [&](const nx::string_view name,
+                       const nx::string_view source) {
+    return host.load(name, {reinterpret_cast<const std::byte *>(source.data()),
+                            source.size()});
+  };
+
+  CHECK(run("cloud_ask", R"(
+assert(host.store_cloud_save_read_status() == "none", "idle")
+assert(host.store_cloud_save_request_read("slot1"), "asked")
+assert(not host.store_cloud_save_request_read("slot2"), "one at a time")
+assert(host.store_cloud_save_read_status() == "pending", "pending")
+assert(host.store_cloud_save_read_key() == "slot1", "key")
+assert(host.store_cloud_save_read_value() == "", "no value yet")
+return {}
+)"));
+
+  fake.saves().read.value = nx::string("progress");
+  fake.saves().read.status = CloudReadStatus::Found;
+  CHECK(run("cloud_found", R"(
+assert(host.store_cloud_save_read_status() == "found", "found")
+assert(host.store_cloud_save_read_value() == "progress", "value")
+return {}
+)"));
+
+  fake.saves().read.status = CloudReadStatus::Missing;
+  CHECK(run("cloud_missing", R"(
+assert(host.store_cloud_save_read_status() == "missing", "missing")
+assert(host.store_cloud_save_read_value() == "", "missing reads empty")
+return {}
+)"));
 }
 
 TEST_CASE("store scripting: the module hands them over on its own") {
