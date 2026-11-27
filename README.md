@@ -162,6 +162,12 @@ JNI-exported C++ functions. The JNI toolkit is `nx::android`
 the main thread, because Java fails on a fiber stack. Nothing always-compiled
 references a shim, so a build without the module carries none of it.
 
+The shims answer on a Java thread, which only hands its result over under a
+lock; `store_<name>.pump` in `Update` publishes it into the caches the
+services read. Undeclared, the pump runs alone, so a cache, and a
+`purchase_error()` view into it, changes only between the frame's other
+systems.
+
 - `store_google_play`: Billing and Play Games Services have separate
   readiness. Play Games provides achievements and cloud saves (Snapshots);
   `store_google_play_sign_in` shows Google's overlay. Numeric stats refuse
