@@ -13,6 +13,10 @@ namespace {
 /// Products fetched by the most recent `store_refresh_products()`, read back
 /// whole by `store_products()` or one field at a time by the index getters,
 /// which predate services that return tables.
+/// More ids than any store's catalogue query takes at once.
+constexpr usize kMaxProductIds = 256;
+constexpr usize kMaxProductIdBytes = 256;
+
 struct ProductCache {
   nx::vector<StoreProduct> products;
 };
@@ -176,9 +180,17 @@ void expose_store_services(nxe::script::Host &host, nxe::ModuleContext &ctx) {
   /// Backends with no "list everything" catalogue query (Play Billing, HMS
   /// IAP, Samsung IAP, StoreKit) need their product ids named up front - a
   /// game builds that list here before calling store_refresh_products().
-  /// Ignored by every backend with a real catalogue query.
+  /// Ignored by every backend with a real catalogue query. A script names
+  /// each id once and at most kMaxProductIds of them; anything else is
+  /// refused.
   host.expose_as("store_set_product_id",
                  [pending_product_ids](const nx::string_view id) {
+                   if (id.empty() || id.size() > kMaxProductIdBytes ||
+                       pending_product_ids->size() >= kMaxProductIds)
+                     return false;
+                   for (const nx::string &named : *pending_product_ids)
+                     if (named.view() == id)
+                       return true;
                    pending_product_ids->emplace_back(id);
                    return true;
                  });

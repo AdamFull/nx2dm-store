@@ -75,7 +75,9 @@ returns an empty string.
 
 Each `store_refresh_*` starts the refresh, then copies the cache as it is, so on an asynchronous backend the answer appears in a later
 call's snapshot. It returns `false` only when the service is absent.
-`store_set_product_id` builds the list `store_refresh_products` passes on;
+`store_set_product_id` builds the list `store_refresh_products` passes on,
+each id once and at most 256 of them, each 1 to 256 bytes; it returns
+`false` for an id it refuses.
 `store_refresh_dlc_ownership(id)` and `store_refresh_stat(id)` reach GOG's
 single-DLC and Stove's single-stat paths and are bulk refreshes elsewhere.
 

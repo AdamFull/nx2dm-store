@@ -60,6 +60,9 @@ struct FakeCore final : StoreCore {
 };
 
 struct FakeIap final : StoreIap {
+  void refresh_products(const nx::vector<nx::string> &ids) override {
+    asked = ids;
+  }
   nx::vector<StoreProduct> products() const override {
     return {{nx::string("gems"), nx::string("Gems"), nx::string("$1")},
             {nx::string("coins"), nx::string("Coins"), nx::string("$2")}};
@@ -67,6 +70,8 @@ struct FakeIap final : StoreIap {
   bool purchase(nx::string_view) override { return false; }
   bool purchase_pending() const override { return false; }
   nx::string_view purchase_error() const override { return {}; }
+
+  nx::vector<nx::string> asked;
 };
 
 struct FakeAchievements final : StoreAchievements {
@@ -145,6 +150,7 @@ public:
   }
 
   [[nodiscard]] FakeCloudSaves &saves() noexcept { return m_saves; }
+  [[nodiscard]] FakeIap &iap() noexcept { return m_iap; }
 
 private:
   FakeCore m_core;
@@ -218,6 +224,43 @@ return {}
   CHECK(host.load("store_lists",
                   {reinterpret_cast<const std::byte *>(source.data()),
                    source.size()}));
+}
+
+TEST_CASE("store scripting: the product ids a script names are bounded and "
+          "named once") {
+  nxe::test::StubPlatform platform;
+  FakeStoreModule fake;
+  nxe::Engine engine{nxe::Game{.configure = quiet_configure}};
+  engine.add_module(&fake);
+  nxe::rt::AppConfig config;
+  engine.configure(config);
+  if (!engine.on_create(platform))
+    SKIP("no usable RHI device");
+  const nx::scope_guard destroy([&] { engine.on_destroy(); });
+  nxe::ModuleContext ctx{engine};
+
+  script::Host host;
+  REQUIRE(host.set_backend(script::luau_backend()));
+  expose_store_services(host, ctx);
+  REQUIRE(host.bind());
+  const nx::string_view source = R"(
+assert(host.store_set_product_id("gems"))
+assert(host.store_set_product_id("gems"), "a repeat is not an error")
+assert(not host.store_set_product_id(""), "empty")
+assert(not host.store_set_product_id(string.rep("x", 257)), "too long")
+for i = 2, 256 do
+  assert(host.store_set_product_id("id" .. i), "id " .. i)
+end
+assert(not host.store_set_product_id("one too many"), "past the cap")
+assert(host.store_refresh_products())
+return {}
+)";
+  REQUIRE(host.load("store_ids",
+                    {reinterpret_cast<const std::byte *>(source.data()),
+                     source.size()}));
+  REQUIRE(fake.iap().asked.size() == 256u);
+  CHECK(fake.iap().asked[0].view() == "gems");
+  CHECK(fake.iap().asked[1].view() == "id2");
 }
 
 TEST_CASE("store scripting: a cloud read is pending until its value lands") {
