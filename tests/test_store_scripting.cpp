@@ -1,4 +1,5 @@
 #include "framework/nxtest.h"
+#include "rendering/owned_device.h"
 
 #include "engine/stub_platform.h"
 
@@ -183,7 +184,7 @@ TEST_CASE("store scripting: a refreshed list comes back whole") {
   nxe::rt::AppConfig config;
   engine.configure(config);
   if (!engine.on_create(platform))
-    SKIP("no usable RHI device");
+    SKIP_NO_DEVICE();
   const nx::scope_guard destroy([&] { engine.on_destroy(); });
   nxe::ModuleContext ctx{engine};
 
@@ -235,7 +236,7 @@ TEST_CASE("store scripting: the product ids a script names are bounded and "
   nxe::rt::AppConfig config;
   engine.configure(config);
   if (!engine.on_create(platform))
-    SKIP("no usable RHI device");
+    SKIP_NO_DEVICE();
   const nx::scope_guard destroy([&] { engine.on_destroy(); });
   nxe::ModuleContext ctx{engine};
 
@@ -271,7 +272,7 @@ TEST_CASE("store scripting: a cloud read is pending until its value lands") {
   nxe::rt::AppConfig config;
   engine.configure(config);
   if (!engine.on_create(platform))
-    SKIP("no usable RHI device");
+    SKIP_NO_DEVICE();
   const nx::scope_guard destroy([&] { engine.on_destroy(); });
   nxe::ModuleContext ctx{engine};
 
