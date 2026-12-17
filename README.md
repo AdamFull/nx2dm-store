@@ -29,6 +29,13 @@ Services but `store.core` are optional. An absent one is not registered:
 `find<T>` returns `nullptr`, its Luau functions `false`, empty or 0. There is
 no capability flag.
 
+`is_owned()` answers on the client only: no backend verifies a receipt with
+a server. With no id it is the store's licence on
+Steam, Stove and Microsoft Store, sign-in on GOG (which refuses an unlicensed
+user), an Epic account on EGS, and readiness on the mobile stores, whose
+install is the gate. A game with its own server checks ownership there,
+with a `store.identity` ticket where the backend offers one.
+
 Purchases and tickets are asynchronous through one shared slot: `purchase(id)`
 begins one (`false` if it cannot); poll `purchase_pending()`, then
 `purchase_error()` is empty on success. Identity is the same:
