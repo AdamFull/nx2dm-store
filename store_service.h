@@ -85,10 +85,13 @@ public:
   [[nodiscard]] virtual bool is_unlocked(nx::string_view id) const = 0;
   [[nodiscard]] virtual nx::vector<nx::string> achievement_ids() const = 0;
 
-  /// Numeric stats, not achievement flags - e.g. "enemies_killed". A backend
-  /// maps this onto whatever numeric-stat storage its SDK has (Steam's own
-  /// stats are declared int or float on its backend; callers here never need
-  /// to know which - an implementation tries both).
+  /// Numeric stats, not achievement flags - e.g. "enemies_killed". set_stat
+  /// sets the stat to @p value on every backend (Steam's own stats are
+  /// declared int or float on its backend; an implementation tries both).
+  /// Where the SDK only adds to a stat (EGS and Stove, for the stats their
+  /// config lists in `sum_stats`), it sends the rise from the value last read
+  /// or set, so such a stat refuses a set before refresh_stats has read it,
+  /// and a set lower than that value.
   virtual bool set_stat(nx::string_view id, f64 value) = 0;
   [[nodiscard]] virtual f64 stat(nx::string_view id) const = 0;
 

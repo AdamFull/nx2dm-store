@@ -307,4 +307,7 @@ the SDK supports, reading `store_<name>.ini` in `on_attach`;
 list to both the early `return()` and `nx_module(... PLATFORMS)`. A backend
 with no SDK and no config follows `modules/store_microsoft`.
 A numeric product or app id is read with `store::parse_id` (`store_id.h`),
-which refuses anything but whole decimals that fit.
+which refuses anything but whole decimals that fit. An SDK that aggregates
+stats rather than setting them (EOS ingests, Stove modifies) turns `set_stat`
+into what it sends with `store::stat_ingest` (`store_stat.h`): for a stat the
+config's `sum_stats` lists, the rise from the value last read or set.
