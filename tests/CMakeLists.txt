@@ -1,6 +1,7 @@
 
 add_executable(nx_store_tests
         test_store_scripting.cpp
+        test_store_id.cpp
         ../store_module.cpp
         ../store_scripting.cpp)
 
